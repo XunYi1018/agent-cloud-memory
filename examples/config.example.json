@@ -1,0 +1,9 @@
+{
+  "url": "https://mem.example.com",
+  "token": "acm_replace_with_device_scoped_token",
+  "device_id": "pc",
+  "agent_id": "cli",
+  "scan_roots": [
+    "/path/to/your/workspace"
+  ]
+}

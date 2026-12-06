@@ -1,0 +1,55 @@
+{
+  "devices": [
+    {
+      "device_id": "pc",
+      "display_name": "主力桌面电脑",
+      "device_type": "pc",
+      "os": "Windows 11 / macOS / Linux",
+      "tailscale_name": "my-pc",
+      "specs_summary": "16 GiB RAM / SSD",
+      "status": "online",
+      "capabilities": ["IDE", "本地浏览器自动化", "重型构建与音视频处理"],
+      "agents": ["antigravity", "claude-code", "codex"],
+      "local_roots": ["~/workspace"],
+      "notes": "主力开发与总控设备"
+    },
+    {
+      "device_id": "vps",
+      "display_name": "24 小时在线云节点",
+      "device_type": "vps",
+      "os": "Ubuntu 24.04 LTS",
+      "tailscale_name": "my-vps",
+      "specs_summary": "2 vCPU / 4 GiB RAM",
+      "status": "online",
+      "capabilities": ["远程 MCP 服务", "定时任务", "文件托管与中转"],
+      "agents": ["cli-agent"],
+      "local_roots": ["/home/ubuntu/workspace"],
+      "notes": "常驻自动化与中转服务器"
+    },
+    {
+      "device_id": "phone",
+      "display_name": "随身移动终端",
+      "device_type": "phone",
+      "os": "Android (Termux) / iOS",
+      "tailscale_name": "my-phone",
+      "specs_summary": "12 GiB RAM",
+      "status": "online",
+      "capabilities": ["随时记录想法", "发起跨端任务交接", "移动端远程问答"],
+      "agents": ["mobile-cli"],
+      "local_roots": ["~/workspace"],
+      "notes": "随身记录与查询终端"
+    }
+  ],
+  "assets": [
+    {
+      "asset_id": "mcp-memory-cloud",
+      "kind": "mcp_endpoint",
+      "name": "云端共享记忆与能力中枢 MCP",
+      "owner_device_id": "cloud",
+      "location_ref": "https://mem.example.com/mcp",
+      "what_it_can_do": "全端实时共享记忆、混合检索、设备与能力清单查询、跨端任务交接与自动备份。",
+      "constraints": "禁止写入真实密钥/密码/私钥（服务端 DLP 会硬拦截）。",
+      "tags": ["mcp", "memory", "cloudflare"]
+    }
+  ]
+}
