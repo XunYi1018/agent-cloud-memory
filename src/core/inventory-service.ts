@@ -434,42 +434,65 @@ export async function removeAsset(
 	return { ok: true, removed: (res.meta.changes ?? 0) > 0 };
 }
 
-/** 渲染紧凑版 L0.5 设备与能力速览（供 memory_bootstrap 省 Token 注入） */
-export async function buildCapabilityOverview(env: AppEnv): Promise<{
+/** 渲染 L0.5 设备与能力速览（默认紧凑模式供 memory_bootstrap 省 Token 注入；detailed=true 返回全量描述） */
+export async function buildCapabilityOverview(
+	env: AppEnv,
+	opts: { detailed?: boolean } = {},
+): Promise<{
 	devices: Array<{
 		device_id: string;
 		display_name: string;
 		status: DeviceStatus;
-		specs: string;
 		agents: string[];
-		capabilities: string[];
+		specs?: string;
+		capabilities?: string[];
 	}>;
-	assets_by_kind: Record<string, Array<{ name: string; device: string; can_do: string; location: string }>>;
+	assets_by_kind: Record<
+		string,
+		Array<{ name: string; device: string; can_do?: string; location?: string }>
+	>;
 }> {
 	const { devices, assets } = await listInventory(env, { include_archived: false });
+	const detailed = Boolean(opts.detailed);
 	const assetsByKind: Record<
 		string,
-		Array<{ name: string; device: string; can_do: string; location: string }>
+		Array<{ name: string; device: string; can_do?: string; location?: string }>
 	> = {};
 	for (const a of assets) {
 		const bucket = assetsByKind[a.kind] ?? [];
-		bucket.push({
-			name: a.name,
-			device: a.owner_device_id,
-			can_do: a.what_it_can_do,
-			location: a.location_ref,
-		});
+		bucket.push(
+			detailed
+				? {
+						name: a.name,
+						device: a.owner_device_id,
+						can_do: a.what_it_can_do,
+						location: a.location_ref,
+					}
+				: {
+						name: a.name,
+						device: a.owner_device_id,
+					},
+		);
 		assetsByKind[a.kind] = bucket;
 	}
 	return {
-		devices: devices.map((d) => ({
-			device_id: d.device_id,
-			display_name: d.display_name,
-			status: d.status,
-			specs: d.specs_summary,
-			agents: d.agents,
-			capabilities: d.capabilities,
-		})),
+		devices: devices.map((d) =>
+			detailed
+				? {
+						device_id: d.device_id,
+						display_name: d.display_name,
+						status: d.status,
+						specs: d.specs_summary,
+						agents: d.agents,
+						capabilities: d.capabilities,
+					}
+				: {
+						device_id: d.device_id,
+						display_name: d.display_name,
+						status: d.status,
+						agents: d.agents,
+					},
+		),
 		assets_by_kind: assetsByKind,
 	};
 }

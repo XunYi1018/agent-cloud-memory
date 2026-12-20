@@ -521,7 +521,7 @@ async function handleSingleRpc(
 					content: [
 						{
 							type: "text",
-							text: JSON.stringify(out.payload, null, 2),
+							text: JSON.stringify(out.payload),
 						},
 					],
 					isError: Boolean(out.isError),
@@ -557,7 +557,7 @@ async function handleSingleRpc(
 					jsonrpc: "2.0",
 					id,
 					result: {
-						contents: [{ uri, mimeType: "application/json", text: JSON.stringify(data, null, 2) }],
+						contents: [{ uri, mimeType: "application/json", text: JSON.stringify(data) }],
 					},
 				};
 			}
@@ -567,7 +567,7 @@ async function handleSingleRpc(
 					jsonrpc: "2.0",
 					id,
 					result: {
-						contents: [{ uri, mimeType: "application/json", text: JSON.stringify(data, null, 2) }],
+						contents: [{ uri, mimeType: "application/json", text: JSON.stringify(data) }],
 					},
 				};
 			}

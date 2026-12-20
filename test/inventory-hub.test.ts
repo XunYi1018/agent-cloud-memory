@@ -85,6 +85,16 @@ describe("L0.5 资产与能力地图 + Durable Object 实时中枢与跨端交�
 		expect(bootJson.inventory.devices.some((d) => d.device_id === "pc")).toBe(true);
 		expect(bootJson.inventory.assets_by_kind.mcp_endpoint?.length).toBeGreaterThanOrEqual(1);
 		expect(bootJson.open_handoffs.some((h) => h.scope === "task:pack-jingluo")).toBe(true);
+		// 默认 max_tokens=1000 走紧凑模式，不含冗长 can_do/specs；传大预算则返回完整详情
+		expect((bootJson.inventory.devices[0] as Record<string, unknown>).specs).toBeUndefined();
+		const bootDetailed = await SELF.fetch("https://mem.example.com/api/v1/bootstrap?device_id=pad&max_tokens=4000", {
+			headers: AUTH,
+		});
+		expect(bootDetailed.status).toBe(200);
+		const bootDetailedJson = (await bootDetailed.json()) as {
+			inventory: { devices: Array<{ specs?: string }> };
+		};
+		expect(bootDetailedJson.inventory.devices[0]?.specs).toBeDefined();
 
 		// 6. 增量事件拉取 delta sync
 		const delta = await SELF.fetch("https://mem.example.com/api/v1/events/delta?since_rev=0", {
