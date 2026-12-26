@@ -23,6 +23,7 @@ import {
 	runScheduledConsolidation,
 	updateMemory,
 } from "../core/memory-service.ts";
+import { createCloudflareVectorEngine } from "../search/hybrid.ts";
 import {
 	authenticateRequest,
 	buildUnauthorizedResponse,
@@ -293,5 +294,72 @@ export function registerApiRoutes(app: Hono<{ Bindings: AppEnv; Variables: { pri
 		if (principal.role !== "admin") return c.json({ ok: false, error: "仅管理员可手动触发整理备份" }, 403);
 		const res = await runScheduledConsolidation(c.env);
 		return c.json({ ok: true, ...res });
+	});
+
+	// 管理员：迁移后接续 global_rev 并分页重建 Vectorize bge-m3 向量索引
+	app.post("/api/v1/admin/reindex", async (c) => {
+		const principal = c.get("principal");
+		if (principal.role !== "admin") return c.json({ ok: false, error: "仅管理员可执行向量重建" }, 403);
+		const body = await c.req
+			.json<{ offset?: number; limit?: number }>()
+			.catch(() => ({} as { offset?: number; limit?: number }));
+		const offset = Math.max(0, Math.floor(body?.offset ?? 0));
+		const limit = Math.max(1, Math.min(40, Math.floor(body?.limit ?? 20)));
+
+		const maxRevRow = await c.env.DB.prepare("SELECT COALESCE(MAX(global_rev), 0) AS max_rev FROM memories").first<{ max_rev: number }>();
+		const hub = c.env.HUB.getByName("personal-hub");
+		const seededRev = await hub.seedRev(maxRevRow?.max_rev ?? 0);
+
+		const totalRow = await c.env.DB.prepare("SELECT COUNT(*) AS cnt FROM memories WHERE status = 'active'").first<{ cnt: number }>();
+		const total = totalRow?.cnt ?? 0;
+
+		const rowsRes = await c.env.DB.prepare(
+			`SELECT id, title, summary, content, scope, tier, status, tags_json
+			 FROM memories WHERE status = 'active'
+			 ORDER BY id ASC LIMIT ? OFFSET ?`,
+		)
+			.bind(limit, offset)
+			.all<{
+				id: string;
+				title: string;
+				summary: string;
+				content: string;
+				scope: string;
+				tier: string;
+				status: string;
+				tags_json: string;
+			}>();
+		const rows = rowsRes.results ?? [];
+		const vecEngine = createCloudflareVectorEngine(c.env);
+		let embedded = 0;
+		for (const row of rows) {
+			let tagsText = "";
+			try {
+				const parsed = JSON.parse(row.tags_json);
+				if (Array.isArray(parsed)) tagsText = parsed.join(" ");
+			} catch {
+				// ignore malformed tags
+			}
+			const embedText = `${row.title}\n${row.summary}\n${tagsText}\n${row.content}`.slice(0, 6000);
+			const vec = await vecEngine.embed(embedText);
+			if (vec) {
+				await vecEngine.upsert(row.id, vec, {
+					status: row.status,
+					scope: row.scope,
+					tier: row.tier,
+				});
+				embedded++;
+			}
+		}
+		const nextOffset = offset + rows.length < total ? offset + rows.length : null;
+		return c.json({
+			ok: true,
+			total,
+			offset,
+			processed: rows.length,
+			embedded,
+			next_offset: nextOffset,
+			seeded_rev: seededRev,
+		});
 	});
 }

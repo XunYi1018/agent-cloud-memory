@@ -170,17 +170,22 @@ export async function hybridSearchMemories(
 		const statusClause = opts.includeArchived
 			? "status IN ('active', 'archived', 'candidate')"
 			: "status = 'active'";
-		const res = await db
-			.prepare(
-				`SELECT id FROM memories
-				 WHERE ${statusClause}
-				   AND (title LIKE ? OR summary LIKE ? OR legacy_path LIKE ? OR tags_json LIKE ? OR content LIKE ?)
-				 ORDER BY salience ASC, updated_at DESC
-				 LIMIT 12`,
-			)
-			.bind(likePattern, likePattern, likePattern, likePattern, likePattern)
-			.all<{ id: string }>();
-		return (res.results ?? []).map((r, i) => ({ id: r.id, rank: i + 1 }));
+		try {
+			const res = await db
+				.prepare(
+					`SELECT id FROM memories
+					 WHERE ${statusClause}
+					   AND (title LIKE ? OR summary LIKE ? OR legacy_path LIKE ? OR tags_json LIKE ? OR content LIKE ?)
+					 ORDER BY salience ASC, updated_at DESC
+					 LIMIT 12`,
+				)
+				.bind(likePattern, likePattern, likePattern, likePattern, likePattern)
+				.all<{ id: string }>();
+			return (res.results ?? []).map((r, i) => ({ id: r.id, rank: i + 1 }));
+		} catch (err) {
+			console.warn(JSON.stringify({ msg: "like_query_error", error: String(err) }));
+			return [];
+		}
 	})();
 
 	const [ftsHits, vecHits, likeHits] = await Promise.all([ftsPromise, vecPromise, likePromise]);
@@ -202,7 +207,11 @@ export async function hybridSearchMemories(
 		rrfScores.set(hit.id, (rrfScores.get(hit.id) ?? 0) + 0.9 / (RRF_K + hit.rank));
 	}
 
-	const candidateIds = Array.from(rrfScores.keys());
+	// 限制单次 IN 参数上限 ≤80，避免超过 D1 单语句 100 绑定参数上限触发 HTTP 500
+	const candidateIds = Array.from(rrfScores.entries())
+		.sort((a, b) => b[1] - a[1])
+		.slice(0, 80)
+		.map(([id]) => id);
 	if (candidateIds.length === 0) return [];
 
 	// 4. 批量回查元数据并叠加精确过滤、重要度、时间衰减与命中强化

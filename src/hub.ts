@@ -118,6 +118,20 @@ export class MemoryHub extends DurableObject<AppEnv> {
 		return this.readCurrentRev();
 	}
 
+	/** 跨库迁移接续版本号：仅在 minRev 大于当前值时单调推进 global_rev */
+	async seedRev(minRev: number): Promise<number> {
+		const current = this.readCurrentRev();
+		const target = Math.max(0, Math.floor(minRev));
+		if (target > current) {
+			this.ctx.storage.sql.exec(
+				"UPDATE hub_meta SET value = ? WHERE key = 'global_rev'",
+				String(target),
+			);
+			return target;
+		}
+		return current;
+	}
+
 	async getEventsSince(
 		sinceRev: number,
 		limit = 100,
